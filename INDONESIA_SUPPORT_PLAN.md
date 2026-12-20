@@ -24,6 +24,17 @@ Some entries are legacy network-assignment names; they are deliberately labelled
 
 This is display-only identification. No Indonesian bundle mapping is added and no profile is written. Current source: ITU E.212 annex, Operational Bulletin 1353 (1 December 2026), cross-checked against the available ITU E.212 country allocation records.
 
+## Implemented read-only diagnostics
+
+The existing upstream `--diagnose` and `--report` flows are retained. The fork now uses the same PLMN label registry in:
+- SIM identification output;
+- per-SIM diagnostic headings;
+- the serving-network field parsed from CommCenter logs.
+
+Unknown PLMNs remain numeric. This is a display improvement only: it does not infer data availability, network registration, VoLTE entitlement, VoWiFi entitlement, or carrier provisioning from an operator name. Those states continue to come only from the existing device log signals and user-performed checks.
+
+Regression coverage now includes known and unknown Indonesian SIM labels, serving-network labels, and parsing of a 510-10 serving-network log line. No iPhone profile or carrier bundle is changed by these tests.
+
 ## Test policy
 
 Report separately:
@@ -31,3 +42,5 @@ Report separately:
 - new operator-data unit tests;
 - static compilation and dependency checks;
 - real-device tests, which require an owner-authorized iPhone and SIM and must never be implied by offline tests.
+
+The tests have been committed, but no GitHub Actions run or commit status has been reported for the current branch head yet. They must not be described as passing until the workflow executes.
