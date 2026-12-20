@@ -729,6 +729,25 @@ class DiagnoseTest(unittest.TestCase):
         self.assertIn('Connected → Disconnected', report)
         self.assertIn('код 2: FailedToSend: delete reply', report)
 
+    def test_indonesian_sim_header_uses_known_label_and_unknown_code(self):
+        known = carrier.sim_header({'Slot': 'kOne', 'MCC': '510', 'MNC': '10'})
+        unknown = carrier.sim_header({'Slot': 'kTwo', 'MCC': '510', 'MNC': '99'})
+        self.assertIn('Telkomsel (510-10)', known)
+        self.assertIn('510-99 (510-99)', unknown)
+
+    def test_serving_network_in_diagnostics_uses_indonesian_label(self):
+        state = {'kOne': {'plmn': ('kRatLTE', '510-10')}}
+        report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '01'}])
+        self.assertIn('SIM 1', report)
+        self.assertIn('Satelindo (Indosat legacy) (510-01)', report)
+        self.assertIn('Telkomsel (510-10, 4G (LTE))', report)
+
+    def test_unknown_serving_plmn_is_not_guessed(self):
+        state = {'kOne': {'plmn': ('kRatLTE', '510-99')}}
+        report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '99'}])
+        self.assertIn('510-99 (510-99, 4G (LTE))', report)
+        self.assertNotIn('Telkomsel', report)
+
     def test_epdg_stub_address_is_named_as_dns_block(self):
         # Field report from 4pda: ePDG 127.0.0.1, IKE Connecting -> Disconnected, Transport error 49.
         state = {}; collect = carrier.diag_collect(state)
