@@ -213,6 +213,17 @@ class SimsTest(unittest.TestCase):
         self.rows = [dict(Slot='kOne', MCC='250', MNC='01', InternationalMobileSubscriberIdentity='250011234567890'),
                      dict(Slot='kTwo', MCC='250', MNC='02', InternationalMobileSubscriberIdentity='250029876543210')]
 
+    def test_operator_matrix_cli_runs_without_device_dependencies(self):
+        script = pathlib.Path(carrier.__file__).resolve()
+        result = subprocess.run([sys.executable, str(script), '--operator-matrix'],
+                                cwd=script.parent, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['country'], 'Indonesia')
+        self.assertEqual(report['mcc'], '510')
+        self.assertEqual(report['source_status'], 'assignment_reference_only')
+        self.assertIn('not_verified', [row['bundle_support'] for row in report['operators']])
+
     def test_indonesia_operator_matrix_is_reference_only_and_deterministic(self):
         rows = carrier.indonesia_operator_matrix()
         self.assertEqual([row['plmn'] for row in rows],
