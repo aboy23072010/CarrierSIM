@@ -1231,6 +1231,11 @@ OPERATORS = {
 }
 
 
+def operator_label(plmn):
+    # PLMN labels are descriptive only; an unknown code is deliberately left unchanged.
+    return OPERATORS.get(str(plmn), str(plmn))
+
+
 def mask_phone(phone):
     clean = re.sub(r'[^\d+]', '', phone) if isinstance(phone, str) else ''
     if not clean.startswith('+') or len(clean) < 8:
@@ -1245,7 +1250,8 @@ def sim_line(row, top):
     # and the bundle iOS actually loaded (an IMSI link shows up here too).
     slot = row.get('Slot')
     plmn = f"{row.get('MCC', '')}-{row.get('MNC', '')}"
-    operator = f'{OPERATORS[plmn]} ({plmn})' if plmn in OPERATORS else plmn
+    label = operator_label(plmn)
+    operator = f'{label} ({plmn})' if label != plmn else plmn
     tray_empty = 'Absent' in str(top.get('SIMTrayStatus', ''))
     embedded = top.get('SIM1IsEmbedded') if slot == 'kOne' else None
     kind = ('eSIM' if embedded or (embedded is None and tray_empty) else
@@ -1840,7 +1846,9 @@ def diag_collect(state):
 
 
 def sim_header(row):
-    return f"{SLOT_NAMES[row['Slot']]}  ·  {row.get('MCC', '')}{row.get('MNC', '')}"
+    plmn = f"{row.get('MCC', '')}-{row.get('MNC', '')}"
+    label = operator_label(plmn)
+    return f"{SLOT_NAMES[row['Slot']]}  ·  {label} ({plmn})"
 
 
 def epdg_text(address):
@@ -1882,7 +1890,8 @@ def diag_report(state, rows):
             ('Роуминг', g('roaming') and {'kRoaming':'да','kNotRoaming':'нет'}.get(g('roaming'), g('roaming'))),
             ('Сеть', rat(g('rat'))),
             ('Данные', g('data_mode') and g('data_mode').removeprefix('k')),
-            ('Обслуживающая сеть', g('plmn') and f"{g('plmn',1)} ({rat(g('plmn'))})"),
+            ('Обслуживающая сеть', g('plmn') and
+             f"{operator_label(g('plmn',1))} ({g('plmn',1)}, {rat(g('plmn'))})"),
             ('Сигнал LTE', g('signal') and f"RSRP {float(g('signal')):.0f} дБм, SINR {float(g('signal',1)):.1f} дБ"),
             ('5G SA', g('sa') and (g('sa') == 'enabled' and 'включён' or f"выключен ({g('sa',1) or 'причина не указана'})")),
             ('Звонок через', g('call_access')),
