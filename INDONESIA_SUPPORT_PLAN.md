@@ -35,6 +35,12 @@ Unknown PLMNs remain numeric. This is a display improvement only: it does not in
 
 Regression coverage now includes known and unknown Indonesian SIM labels, serving-network labels, parsing of a 510-10 serving-network log line, and conservative diagnostic assessment. The assessment only reports explicit log evidence such as registration denial, missing registration, IMS voice state, feature flags, or a disconnected ePDG tunnel. Missing log fields are not treated as failures, and a data-session failure is never inferred from the data-mode field alone. No iPhone profile or carrier bundle is changed by these tests.
 
+## Offline operator matrix mode
+
+The CLI now exposes `--operator-matrix`. It prints a deterministic JSON reference table for the Indonesian MCC 510 entries without requiring an iPhone, pymobiledevice3, usbmuxd, or a device connection. Each row is explicitly marked `assignment_reference_only` and `bundle_support: not_verified`. The top-level output also states that network registration, voice, SMS, data, VoLTE, and VoWiFi still require real-device and carrier-side validation. This mode does not modify a device or claim service compatibility.
+
+A regression test checks the exact seven registered entries, deterministic ordering, and the conservative evidence / bundle-support labels.
+
 ## Test policy
 
 Report separately:
