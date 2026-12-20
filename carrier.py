@@ -1215,8 +1215,34 @@ def passport_lines(name, catalog):
     return lines
 
 
-OPERATORS = {'232-05': 'One', '250-01': 'МТС', '250-02': 'МегаФон', '250-11': 'Yota', '250-20': 'T2',
-             '250-99': 'Билайн', '257-01': 'A1', '257-02': 'МТС BY', '257-04': 'life:)'}
+OPERATORS = {
+    '232-05': 'One',
+    '250-01': 'МТС', '250-02': 'МегаФон', '250-11': 'Yota', '250-20': 'T2',
+    '250-99': 'Билайн', '257-01': 'A1', '257-02': 'МТС BY', '257-04': 'life:)',
+    # Indonesia MCC 510: current ITU E.212 assignments (OB 1353, 2026-12-01).
+    # These names identify PLMN assignments, not proof of an active retail brand/service.
+    '510-00': 'PSN',
+    '510-01': 'Satelindo (Indosat legacy)',
+    '510-08': 'Natrindo (AXIS assignment)',
+    '510-10': 'Telkomsel',
+    '510-11': 'Excelcomindo (XL)',
+    '510-21': 'Indosat-M3 (IM3)',
+    '510-28': 'Komselindo (legacy)',
+}
+
+
+def operator_label(plmn):
+    # PLMN labels are descriptive only; an unknown code is deliberately left unchanged.
+    return OPERATORS.get(str(plmn), str(plmn))
+
+
+def indonesia_operator_matrix():
+    # Registry reference only: no live SIM, carrier-bundle, subscription or service validation.
+    return [
+        {'plmn': code, 'label': label, 'evidence': 'assignment_reference_only',
+         'bundle_support': 'not_verified'}
+        for code, label in sorted(OPERATORS.items()) if code.startswith('510-')
+    ]
 
 
 def mask_phone(phone):
@@ -1233,7 +1259,8 @@ def sim_line(row, top):
     # and the bundle iOS actually loaded (an IMSI link shows up here too).
     slot = row.get('Slot')
     plmn = f"{row.get('MCC', '')}-{row.get('MNC', '')}"
-    operator = f'{OPERATORS[plmn]} ({plmn})' if plmn in OPERATORS else plmn
+    label = operator_label(plmn)
+    operator = f'{label} ({plmn})' if label != plmn else plmn
     tray_empty = 'Absent' in str(top.get('SIMTrayStatus', ''))
     embedded = top.get('SIM1IsEmbedded') if slot == 'kOne' else None
     kind = ('eSIM' if embedded or (embedded is None and tray_empty) else
@@ -1828,7 +1855,9 @@ def diag_collect(state):
 
 
 def sim_header(row):
-    return f"{SLOT_NAMES[row['Slot']]}  ·  {row.get('MCC', '')}{row.get('MNC', '')}"
+    plmn = f"{row.get('MCC', '')}-{row.get('MNC', '')}"
+    label = operator_label(plmn)
+    return f"{SLOT_NAMES[row['Slot']]}  ·  {label} ({plmn})"
 
 
 def epdg_text(address):
@@ -1841,6 +1870,32 @@ def epdg_text(address):
         return (f'{address} — заглушка, а не адрес оператора: обычно так имя ePDG закрывает DNS '
                 '(роутер, фильтр рекламы, VPN или оператор)')
     return address
+
+
+def diag_assessment(s):
+    findings = []
+    status = s.get('reg_status', (None,))[0]
+    if status == 'kRegistrationDenied':
+        findings.append('Network explicitly denied SIM registration')
+    elif status in ('kNotRegistered', 'kSearching'):
+        findings.append('SIM was not registered when the log was captured')
+    elif status == 'kRegisteredHome':
+        findings.append('SIM registered on its home network')
+    elif status == 'kRegisteredRoaming':
+        findings.append('SIM registered while roaming')
+    features = s.get('features')
+    if features:
+        for label, value in zip(('VoLTE', 'VoNR', 'VoWiFi'), features):
+            if value == 'false':
+                findings.append(f'{label} feature flag is false in the log')
+    if s.get('ims_voice', (None,))[0] == 'false':
+        findings.append('IMS Voice is explicitly not registered in the log')
+    if s.get('ims_over_wifi') == ('false', 'false'):
+        findings.append('IMS is explicitly not registered over Wi-Fi in the log')
+    ike = s.get('ike_state')
+    if ike and ike[-1] == 'Disconnected':
+        findings.append('ePDG tunnel ended in Disconnected state')
+    return findings
 
 
 def diag_report(state, rows):
@@ -1870,7 +1925,8 @@ def diag_report(state, rows):
             ('Роуминг', g('roaming') and {'kRoaming':'да','kNotRoaming':'нет'}.get(g('roaming'), g('roaming'))),
             ('Сеть', rat(g('rat'))),
             ('Данные', g('data_mode') and g('data_mode').removeprefix('k')),
-            ('Обслуживающая сеть', g('plmn') and f"{g('plmn',1)} ({rat(g('plmn'))})"),
+            ('Обслуживающая сеть', g('plmn') and
+             f"{operator_label(g('plmn',1))} ({g('plmn',1)}, {rat(g('plmn'))})"),
             ('Сигнал LTE', g('signal') and f"RSRP {float(g('signal')):.0f} дБм, SINR {float(g('signal',1)):.1f} дБ"),
             ('5G SA', g('sa') and (g('sa') == 'enabled' and 'включён' or f"выключен ({g('sa',1) or 'причина не указана'})")),
             ('Звонок через', g('call_access')),
@@ -1882,6 +1938,10 @@ def diag_report(state, rows):
         shown = [(name, val) for name, val in items if val]
         for name, val in shown:
             lines.append(f'    {name:20} {val}')
+        findings = diag_assessment(s)
+        if findings:
+            lines.append('    Оценка по журналу:')
+            lines.extend(f'      • {finding}' for finding in findings)
         if len(shown) < len(items):
             lines.append('    остальное: нет в журнале за это время')
     return '\n'.join(lines)
@@ -2011,7 +2071,7 @@ def report_text(info, rows, diag, answers, region=''):
         if r.get('Slot') not in SLOT_NAMES: continue
         plmn = f"{r.get('MCC', '')}-{r.get('MNC', '')}"
         bundle = str(r.get('CFBundleIdentifier', '')).removeprefix('com.apple.') or 'неизвестно'
-        lines.append(f"{SLOT_NAMES[r['Slot']]} · {OPERATORS.get(plmn, plmn)} ({plmn}) · профиль {bundle} "
+        lines.append(f"{SLOT_NAMES[r['Slot']]} · {operator_label(plmn)} ({plmn}) · профиль {bundle} "
                      f"{r.get('CFBundleVersion', '')}".rstrip())
         for question, answer in zip(REPORT_QUESTIONS, (answers or {}).get(r['Slot'], ())):
             lines.append(f'    {question.split(" (")[0]}: {answer}')
@@ -2615,6 +2675,7 @@ def main():
     group.add_argument('--report',action='store_true',help='обезличенный отчёт о профиле для таблицы: журнал CommCenter + что вы проверили сами; только чтение')
     group.add_argument('--diagnose',action='store_true',help='отчёт по SIM: IMS, VoLTE/VoWiFi/VoNR, роуминг, сеть, 5G SA; только чтение журнала')
     group.add_argument('--watch-call',action='store_true',help='слушать журнал во время тестового звонка: кодек (EVS/AMR), канал; только чтение')
+    group.add_argument('--operator-matrix',action='store_true',help='показать справочник MCC-MNC Индонезии в JSON; без iPhone и без проверки услуг')
     parser.add_argument('--bundle',metavar='ПАКЕТ',
                         help='один системный пакет для всех выбранных SIM вместо bundle.yaml, например O2_Germany')
     parser.add_argument('--sims',choices=SLOT_CHOICES,default='all',
@@ -2630,6 +2691,19 @@ def main():
     parser.add_argument('--runs',type=Path,default=ROOT/'runs',metavar='ПАПКА',help='куда сохранять копии и журналы (по умолчанию runs рядом со скриптом; свою папку внутри git-репозитория добавьте в .git/info/exclude)')
     parser._optionals.title='Параметры'
     args=parser.parse_args()
+    if args.operator_matrix:
+        print(json.dumps({
+            'country': 'Indonesia',
+            'mcc': '510',
+            'source_status': 'assignment_reference_only',
+            'operators': indonesia_operator_matrix(),
+            'limitations': [
+                'PLMN labels do not prove an active retail brand or subscription.',
+                'Carrier bundle compatibility has not been verified.',
+                'Network registration, voice, SMS, data, VoLTE and VoWiFi require real-device and carrier-side tests.'
+            ]
+        }, ensure_ascii=False, indent=2))
+        return 0
     if not os.environ.get('CARRIERSIM_MENU'):
         print(f'CarrierSIM · {VERSION}',flush=True)
         print('Профили операторов · iPhone / iPad',flush=True)

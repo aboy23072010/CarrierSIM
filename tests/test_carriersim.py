@@ -213,6 +213,34 @@ class SimsTest(unittest.TestCase):
         self.rows = [dict(Slot='kOne', MCC='250', MNC='01', InternationalMobileSubscriberIdentity='250011234567890'),
                      dict(Slot='kTwo', MCC='250', MNC='02', InternationalMobileSubscriberIdentity='250029876543210')]
 
+    def test_indonesia_operator_matrix_is_reference_only_and_deterministic(self):
+        rows = carrier.indonesia_operator_matrix()
+        self.assertEqual([row['plmn'] for row in rows],
+                         ['510-00', '510-01', '510-08', '510-10', '510-11', '510-21', '510-28'])
+        self.assertTrue(all(row['evidence'] == 'assignment_reference_only' for row in rows))
+        self.assertTrue(all(row['bundle_support'] == 'not_verified' for row in rows))
+        self.assertNotIn('510-99', [row['plmn'] for row in rows])
+
+    def test_indonesian_plmn_labels_are_recognised_in_sim_line(self):
+        expected = {
+            ('00', 'PSN'),
+            ('01', 'Satelindo (Indosat legacy)'),
+            ('08', 'Natrindo (AXIS assignment)'),
+            ('10', 'Telkomsel'),
+            ('11', 'Excelcomindo (XL)'),
+            ('21', 'Indosat-M3 (IM3)'),
+            ('28', 'Komselindo (legacy)'),
+        }
+        for mnc, label in expected:
+            row = dict(Slot='kOne', MCC='510', MNC=mnc, CFBundleIdentifier='com.apple.Unknown')
+            with self.subTest(mnc=mnc):
+                self.assertIn(label, carrier.sim_line(row, {}))
+
+    def test_unknown_indonesian_plmn_is_displayed_without_guessing_brand(self):
+        row = dict(Slot='kOne', MCC='510', MNC='99', CFBundleIdentifier='com.apple.Unknown')
+        self.assertIn('510-99', carrier.sim_line(row, {}))
+        self.assertNotIn('Telkomsel', carrier.sim_line(row, {}))
+
     def test_selected_sim_uses_its_operator_profile(self):
         result = carrier.select_sims(self.rows, {'25002': 'O2_Germany.bundle'}, ('kTwo',))
         self.assertEqual(len(result), 1)
@@ -708,6 +736,51 @@ class DiagnoseTest(unittest.TestCase):
         self.assertIn('ePDG                 85.26.231.145', report)
         self.assertIn('Connected → Disconnected', report)
         self.assertIn('код 2: FailedToSend: delete reply', report)
+
+    def test_indonesian_sim_header_uses_known_label_and_unknown_code(self):
+        known = carrier.sim_header({'Slot': 'kOne', 'MCC': '510', 'MNC': '10'})
+        unknown = carrier.sim_header({'Slot': 'kTwo', 'MCC': '510', 'MNC': '99'})
+        self.assertIn('Telkomsel (510-10)', known)
+        self.assertIn('510-99 (510-99)', unknown)
+
+    def test_serving_network_in_diagnostics_uses_indonesian_label(self):
+        state = {'kOne': {'plmn': ('kRatLTE', '510-10')}}
+        report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '01'}])
+        self.assertIn('SIM 1', report)
+        self.assertIn('Satelindo (Indosat legacy) (510-01)', report)
+        self.assertIn('Telkomsel (510-10, 4G (LTE))', report)
+
+    def test_indonesian_serving_plmn_is_parsed_from_commcenter_log(self):
+        state = {}
+        collect = carrier.diag_collect(state)
+        line = 'kRatLTE PLMN: 510-10'
+        collect(self.entry(line, 'reg.ctr.1'), line)
+        report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '10'}])
+        self.assertIn('Telkomsel (510-10, 4G (LTE))', report)
+
+    def test_unknown_serving_plmn_is_not_guessed(self):
+        state = {'kOne': {'plmn': ('kRatLTE', '510-99')}}
+        report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '99'}])
+        self.assertIn('510-99 (510-99, 4G (LTE))', report)
+        self.assertNotIn('Telkomsel', report)
+
+    def test_diagnostic_assessment_reports_explicit_registration_denial(self):
+        findings = carrier.diag_assessment({'reg_status': ('kRegistrationDenied',)})
+        self.assertEqual(findings, ['Network explicitly denied SIM registration'])
+
+    def test_diagnostic_assessment_reports_explicit_feature_flags_only(self):
+        findings = carrier.diag_assessment({
+            'features': ('false', 'true', 'false'),
+            'ims_voice': ('false',),
+            'data_mode': ('kDataModeActive',),
+        })
+        self.assertIn('VoLTE feature flag is false in the log', findings)
+        self.assertIn('VoWiFi feature flag is false in the log', findings)
+        self.assertIn('IMS Voice is explicitly not registered in the log', findings)
+        self.assertFalse(any('data' in item.lower() for item in findings))
+
+    def test_missing_diagnostic_fields_do_not_create_false_failures(self):
+        self.assertEqual(carrier.diag_assessment({}), [])
 
     def test_epdg_stub_address_is_named_as_dns_block(self):
         # Field report from 4pda: ePDG 127.0.0.1, IKE Connecting -> Disconnected, Transport error 49.
