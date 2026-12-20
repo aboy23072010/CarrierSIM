@@ -742,6 +742,14 @@ class DiagnoseTest(unittest.TestCase):
         self.assertIn('Satelindo (Indosat legacy) (510-01)', report)
         self.assertIn('Telkomsel (510-10, 4G (LTE))', report)
 
+    def test_indonesian_serving_plmn_is_parsed_from_commcenter_log(self):
+        state = {}
+        collect = carrier.diag_collect(state)
+        line = 'kRatLTE PLMN: 510-10'
+        collect(self.entry(line, 'reg.ctr.1'), line)
+        report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '10'}])
+        self.assertIn('Telkomsel (510-10, 4G (LTE))', report)
+
     def test_unknown_serving_plmn_is_not_guessed(self):
         state = {'kOne': {'plmn': ('kRatLTE', '510-99')}}
         report = carrier.diag_report(state, [{'Slot': 'kOne', 'MCC': '510', 'MNC': '99'}])
