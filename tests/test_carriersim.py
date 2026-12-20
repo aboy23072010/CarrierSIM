@@ -213,6 +213,26 @@ class SimsTest(unittest.TestCase):
         self.rows = [dict(Slot='kOne', MCC='250', MNC='01', InternationalMobileSubscriberIdentity='250011234567890'),
                      dict(Slot='kTwo', MCC='250', MNC='02', InternationalMobileSubscriberIdentity='250029876543210')]
 
+    def test_indonesian_plmn_labels_are_recognised_in_sim_line(self):
+        expected = {
+            ('00', 'PSN'),
+            ('01', 'Satelindo (Indosat legacy)'),
+            ('08', 'Natrindo (AXIS assignment)'),
+            ('10', 'Telkomsel'),
+            ('11', 'Excelcomindo (XL)'),
+            ('21', 'Indosat-M3 (IM3)'),
+            ('28', 'Komselindo (legacy)'),
+        }
+        for mnc, label in expected:
+            row = dict(Slot='kOne', MCC='510', MNC=mnc, CFBundleIdentifier='com.apple.Unknown')
+            with self.subTest(mnc=mnc):
+                self.assertIn(label, carrier.sim_line(row, {}))
+
+    def test_unknown_indonesian_plmn_is_displayed_without_guessing_brand(self):
+        row = dict(Slot='kOne', MCC='510', MNC='99', CFBundleIdentifier='com.apple.Unknown')
+        self.assertIn('510-99', carrier.sim_line(row, {}))
+        self.assertNotIn('Telkomsel', carrier.sim_line(row, {}))
+
     def test_selected_sim_uses_its_operator_profile(self):
         result = carrier.select_sims(self.rows, {'25002': 'O2_Germany.bundle'}, ('kTwo',))
         self.assertEqual(len(result), 1)
