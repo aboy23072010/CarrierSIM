@@ -16,9 +16,13 @@ CarrierSIM associates a SIM's IMSI with a carrier bundle already present in iOS.
 4. Do not ship guessed carrier bundle mappings. A mapping is eligible only when the target bundle exists in the device's iOS catalog and its compatibility and intended behavior are documented.
 5. Keep profile writes opt-in, backed up, journaled, and recoverable. Never alter activation records, bypass Activation Lock, evade carrier restrictions, or fabricate network credentials.
 
-## Initial operator coverage candidates
+## Verified Indonesian PLMN labels added
 
-The initial audit will investigate Telkomsel, Indosat, XL, Tri, and Smartfren. Their MCC-MNC assignments and current network capabilities must be verified before being added to application data. The list is not a promise that every feature or device is supported.
+The first read-only identification update adds these MCC-MNC labels from the ITU E.212 assignment table (Operational Bulletin 1353, 1 December 2026): 510-00 PSN, 510-01 Satelindo, 510-08 Natrindo, 510-10 Telkomsel, 510-11 Excelcomindo, 510-21 Indosat-M3, and 510-28 Komselindo.
+
+Some entries are legacy network-assignment names; they are deliberately labelled as such rather than treated as proof of an active consumer brand or service. Other codes frequently associated with Smartfren and 3 are not added to the verified list in this change because they do not appear in that current ITU table. Unknown PLMNs remain displayed as their numeric code; the application does not guess.
+
+This is display-only identification. No Indonesian bundle mapping is added and no profile is written. Current source: ITU E.212 annex, Operational Bulletin 1353 (1 December 2026), cross-checked against the available ITU E.212 country allocation records.
 
 ## Test policy
 
