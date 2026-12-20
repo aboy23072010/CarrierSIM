@@ -756,6 +756,24 @@ class DiagnoseTest(unittest.TestCase):
         self.assertIn('510-99 (510-99, 4G (LTE))', report)
         self.assertNotIn('Telkomsel', report)
 
+    def test_diagnostic_assessment_reports_explicit_registration_denial(self):
+        findings = carrier.diag_assessment({'reg_status': ('kRegistrationDenied',)})
+        self.assertEqual(findings, ['Network explicitly denied SIM registration'])
+
+    def test_diagnostic_assessment_reports_explicit_feature_flags_only(self):
+        findings = carrier.diag_assessment({
+            'features': ('false', 'true', 'false'),
+            'ims_voice': ('false',),
+            'data_mode': ('kDataModeActive',),
+        })
+        self.assertIn('VoLTE feature flag is false in the log', findings)
+        self.assertIn('VoWiFi feature flag is false in the log', findings)
+        self.assertIn('IMS Voice is explicitly not registered in the log', findings)
+        self.assertFalse(any('data' in item.lower() for item in findings))
+
+    def test_missing_diagnostic_fields_do_not_create_false_failures(self):
+        self.assertEqual(carrier.diag_assessment({}), [])
+
     def test_epdg_stub_address_is_named_as_dns_block(self):
         # Field report from 4pda: ePDG 127.0.0.1, IKE Connecting -> Disconnected, Transport error 49.
         state = {}; collect = carrier.diag_collect(state)
