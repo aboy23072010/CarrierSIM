@@ -1215,8 +1215,20 @@ def passport_lines(name, catalog):
     return lines
 
 
-OPERATORS = {'232-05': 'One', '250-01': 'МТС', '250-02': 'МегаФон', '250-11': 'Yota', '250-20': 'T2',
-             '250-99': 'Билайн', '257-01': 'A1', '257-02': 'МТС BY', '257-04': 'life:)'}
+OPERATORS = {
+    '232-05': 'One',
+    '250-01': 'МТС', '250-02': 'МегаФон', '250-11': 'Yota', '250-20': 'T2',
+    '250-99': 'Билайн', '257-01': 'A1', '257-02': 'МТС BY', '257-04': 'life:)',
+    # Indonesia MCC 510: current ITU E.212 assignments (OB 1353, 2026-12-01).
+    # These names identify PLMN assignments, not proof of an active retail brand/service.
+    '510-00': 'PSN',
+    '510-01': 'Satelindo (Indosat legacy)',
+    '510-08': 'Natrindo (AXIS assignment)',
+    '510-10': 'Telkomsel',
+    '510-11': 'Excelcomindo (XL)',
+    '510-21': 'Indosat-M3 (IM3)',
+    '510-28': 'Komselindo (legacy)',
+}
 
 
 def mask_phone(phone):
