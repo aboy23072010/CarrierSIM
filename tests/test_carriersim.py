@@ -213,6 +213,14 @@ class SimsTest(unittest.TestCase):
         self.rows = [dict(Slot='kOne', MCC='250', MNC='01', InternationalMobileSubscriberIdentity='250011234567890'),
                      dict(Slot='kTwo', MCC='250', MNC='02', InternationalMobileSubscriberIdentity='250029876543210')]
 
+    def test_indonesia_operator_matrix_is_reference_only_and_deterministic(self):
+        rows = carrier.indonesia_operator_matrix()
+        self.assertEqual([row['plmn'] for row in rows],
+                         ['510-00', '510-01', '510-08', '510-10', '510-11', '510-21', '510-28'])
+        self.assertTrue(all(row['evidence'] == 'assignment_reference_only' for row in rows))
+        self.assertTrue(all(row['bundle_support'] == 'not_verified' for row in rows))
+        self.assertNotIn('510-99', [row['plmn'] for row in rows])
+
     def test_indonesian_plmn_labels_are_recognised_in_sim_line(self):
         expected = {
             ('00', 'PSN'),
