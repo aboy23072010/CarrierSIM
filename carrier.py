@@ -1863,6 +1863,32 @@ def epdg_text(address):
     return address
 
 
+def diag_assessment(s):
+    findings = []
+    status = s.get('reg_status', (None,))[0]
+    if status == 'kRegistrationDenied':
+        findings.append('Network explicitly denied SIM registration')
+    elif status in ('kNotRegistered', 'kSearching'):
+        findings.append('SIM was not registered when the log was captured')
+    elif status == 'kRegisteredHome':
+        findings.append('SIM registered on its home network')
+    elif status == 'kRegisteredRoaming':
+        findings.append('SIM registered while roaming')
+    features = s.get('features')
+    if features:
+        for label, value in zip(('VoLTE', 'VoNR', 'VoWiFi'), features):
+            if value == 'false':
+                findings.append(f'{label} feature flag is false in the log')
+    if s.get('ims_voice', (None,))[0] == 'false':
+        findings.append('IMS Voice is explicitly not registered in the log')
+    if s.get('ims_over_wifi') == ('false', 'false'):
+        findings.append('IMS is explicitly not registered over Wi-Fi in the log')
+    ike = s.get('ike_state')
+    if ike and ike[-1] == 'Disconnected':
+        findings.append('ePDG tunnel ended in Disconnected state')
+    return findings
+
+
 def diag_report(state, rows):
     yes = lambda v: {'true':'да','false':'нет','kTrue':'да','kFalse':'нет'}.get(v, v)
     rat = lambda v: v and {'kRatGSM':'2G (GSM)','kRatUMTS':'3G (UMTS)','kRatLTE':'4G (LTE)','kRatNR':'5G (NR)'}.get(v, v)
@@ -1903,6 +1929,10 @@ def diag_report(state, rows):
         shown = [(name, val) for name, val in items if val]
         for name, val in shown:
             lines.append(f'    {name:20} {val}')
+        findings = diag_assessment(s)
+        if findings:
+            lines.append('    Оценка по журналу:')
+            lines.extend(f'      • {finding}' for finding in findings)
         if len(shown) < len(items):
             lines.append('    остальное: нет в журнале за это время')
     return '\n'.join(lines)
@@ -2032,7 +2062,7 @@ def report_text(info, rows, diag, answers, region=''):
         if r.get('Slot') not in SLOT_NAMES: continue
         plmn = f"{r.get('MCC', '')}-{r.get('MNC', '')}"
         bundle = str(r.get('CFBundleIdentifier', '')).removeprefix('com.apple.') or 'неизвестно'
-        lines.append(f"{SLOT_NAMES[r['Slot']]} · {OPERATORS.get(plmn, plmn)} ({plmn}) · профиль {bundle} "
+        lines.append(f"{SLOT_NAMES[r['Slot']]} · {operator_label(plmn)} ({plmn}) · профиль {bundle} "
                      f"{r.get('CFBundleVersion', '')}".rstrip())
         for question, answer in zip(REPORT_QUESTIONS, (answers or {}).get(r['Slot'], ())):
             lines.append(f'    {question.split(" (")[0]}: {answer}')
