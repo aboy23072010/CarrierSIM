@@ -33,7 +33,7 @@ The existing upstream `--diagnose` and `--report` flows are retained. The fork n
 
 Unknown PLMNs remain numeric. This is a display improvement only: it does not infer data availability, network registration, VoLTE entitlement, VoWiFi entitlement, or carrier provisioning from an operator name. Those states continue to come only from the existing device log signals and user-performed checks.
 
-Regression coverage now includes known and unknown Indonesian SIM labels, serving-network labels, and parsing of a 510-10 serving-network log line. No iPhone profile or carrier bundle is changed by these tests.
+Regression coverage now includes known and unknown Indonesian SIM labels, serving-network labels, parsing of a 510-10 serving-network log line, and conservative diagnostic assessment. The assessment only reports explicit log evidence such as registration denial, missing registration, IMS voice state, feature flags, or a disconnected ePDG tunnel. Missing log fields are not treated as failures, and a data-session failure is never inferred from the data-mode field alone. No iPhone profile or carrier bundle is changed by these tests.
 
 ## Test policy
 
