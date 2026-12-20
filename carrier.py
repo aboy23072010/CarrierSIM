@@ -1236,6 +1236,15 @@ def operator_label(plmn):
     return OPERATORS.get(str(plmn), str(plmn))
 
 
+def indonesia_operator_matrix():
+    # Registry reference only: no live SIM, carrier-bundle, subscription or service validation.
+    return [
+        {'plmn': code, 'label': label, 'evidence': 'assignment_reference_only',
+         'bundle_support': 'not_verified'}
+        for code, label in sorted(OPERATORS.items()) if code.startswith('510-')
+    ]
+
+
 def mask_phone(phone):
     clean = re.sub(r'[^\d+]', '', phone) if isinstance(phone, str) else ''
     if not clean.startswith('+') or len(clean) < 8:
@@ -2666,6 +2675,7 @@ def main():
     group.add_argument('--report',action='store_true',help='обезличенный отчёт о профиле для таблицы: журнал CommCenter + что вы проверили сами; только чтение')
     group.add_argument('--diagnose',action='store_true',help='отчёт по SIM: IMS, VoLTE/VoWiFi/VoNR, роуминг, сеть, 5G SA; только чтение журнала')
     group.add_argument('--watch-call',action='store_true',help='слушать журнал во время тестового звонка: кодек (EVS/AMR), канал; только чтение')
+    group.add_argument('--operator-matrix',action='store_true',help='показать справочник MCC-MNC Индонезии в JSON; без iPhone и без проверки услуг')
     parser.add_argument('--bundle',metavar='ПАКЕТ',
                         help='один системный пакет для всех выбранных SIM вместо bundle.yaml, например O2_Germany')
     parser.add_argument('--sims',choices=SLOT_CHOICES,default='all',
@@ -2681,6 +2691,19 @@ def main():
     parser.add_argument('--runs',type=Path,default=ROOT/'runs',metavar='ПАПКА',help='куда сохранять копии и журналы (по умолчанию runs рядом со скриптом; свою папку внутри git-репозитория добавьте в .git/info/exclude)')
     parser._optionals.title='Параметры'
     args=parser.parse_args()
+    if args.operator_matrix:
+        print(json.dumps({
+            'country': 'Indonesia',
+            'mcc': '510',
+            'source_status': 'assignment_reference_only',
+            'operators': indonesia_operator_matrix(),
+            'limitations': [
+                'PLMN labels do not prove an active retail brand or subscription.',
+                'Carrier bundle compatibility has not been verified.',
+                'Network registration, voice, SMS, data, VoLTE and VoWiFi require real-device and carrier-side tests.'
+            ]
+        }, ensure_ascii=False, indent=2))
+        return 0
     if not os.environ.get('CARRIERSIM_MENU'):
         print(f'CarrierSIM · {VERSION}',flush=True)
         print('Профили операторов · iPhone / iPad',flush=True)
